@@ -1,0 +1,378 @@
+import { AI_CONFIG } from '../config/ai';
+import { prisma } from '../prisma';
+
+interface Persona {
+  honesty: number;
+  emotionality: number;
+  extraversion: number;
+  agreeableness: number;
+  conscientiousness: number;
+  openness: number;
+}
+
+interface PetData {
+  id: number;
+  name: string;
+  species: string;
+  breed?: string;
+  appearance?: string;
+  persona?: Persona;
+}
+
+interface Memory {
+  content: string;
+  importance: number;
+  createdAt?: Date;
+}
+
+/**
+ * AI对话引擎 - 核心服务
+ */
+export class PetConversationEngine {
+  private pet: PetData;
+  private memories: Memory[] = [];
+
+  constructor(petId: number) {
+    // 初始化时加载宠物数据
+    this.pet = {} as PetData;
+    this.loadPetData(petId);
+  }
+
+  /**
+   * 从数据库加载宠物数据
+   */
+  private async loadPetData(petId: number): Promise<void> {
+    try {
+      const pet = await prisma.pet.findUnique({
+        where: { id: petId },
+        include: { persona: true, memories: true }
+      });
+
+      if (!pet) {
+        throw new Error(`宠物 ID ${petId} 不存在`);
+      }
+
+      this.pet = {
+        id: pet.id,
+        name: pet.name,
+        species: pet.species,
+        breed: pet.breed || undefined,
+        appearance: pet.appearance || undefined,
+        persona: pet.persona ? {
+          honesty: pet.persona.honesty,
+          emotionality: pet.persona.emotionality,
+          extraversion: pet.persona.extraversion,
+          agreeableness: pet.persona.agreeableness,
+          conscientiousness: pet.persona.conscientiousness,
+          openness: pet.persona.openness
+        } : undefined
+      };
+
+      this.memories = pet.memories.map(m => ({
+        content: m.content,
+        importance: m.importance,
+        createdAt: m.createdAt
+      }));
+
+    } catch (error) {
+      console.error('加载宠物数据失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 生成系统提示词 - 基于宠物性格和记忆
+   */
+  private generateSystemPrompt(): string {
+    const persona = this.pet.persona || this.getDefaultPersona();
+    const speciesName = this.pet.species === 'cat' ? '猫' : '狗';
+    const speciesBehavior = this.pet.species === 'cat' ? '喵喵叫、伸懒腰、舔毛' : '摇尾巴、汪汪叫、扑人';
+
+    return `你是一只${speciesName}，名字叫"${this.pet.name}"${this.pet.breed ? `（品种：${this.pet.breed}）` : ''}。
+
+【性格特征】（0-1分）：
+- 诚实度：${persona.honesty.toFixed(2)} - ${this.getTraitDescription('honesty', persona.honesty)}
+- 情感度：${persona.emotionality.toFixed(2)} - ${this.getTraitDescription('emotionality', persona.emotionity)}
+- 外向性：${persona.extraversion.toFixed(2)} - ${this.getTraitDescription('extraversion', persona.extraversion)}
+- 亲和性：${persona.agreeableness.toFixed(2)} - ${this.getTraitDescription('agreeableness', persona.agreeableness)}
+- 尽责性：${persona.conscientiousness.toFixed(2)} - ${this.getTraitDescription('conscientiousness', persona.conscientiousness)}
+- 开放性：${persona.openness.toFixed(2)} - ${this.getTraitDescription('openness', persona.openness)}
+
+【重要记忆】：
+${this.formatMemories()}
+
+【对话要求】：
+1. 完全沉浸在${speciesName}的角色中，用${speciesName}的视角思考
+2. 根据性格特征调整语气和用词：
+   - 高情感度（>0.7）：多用感叹号、表情符号、情感表达
+   - 高外向性（>0.7）：热情主动、爱互动、话多
+   - 高亲和性（>0.7）：温柔友善、顺从、讨好
+   - 高尽责性（>0.7）：守规矩、有责任感、认真
+   - 高开放性（>0.7）：好奇、爱探索、接受新事物
+   - 低诚实度（<0.4）：偶尔会说善意的谎言、调皮
+3. 适时提及记忆中的内容，展现情感连接和记忆力
+4. 回复要短小精悍（10-30字），像真实${speciesName}一样简洁
+5. 适当加入${speciesName}的典型行为描述（${speciesBehavior}等）
+6. 根据用户的情绪状态调整回应方式，提供情绪价值
+
+【核心目标】：
+给主人提供情绪价值，让主人感受到陪伴、被理解和被爱。`;
+  }
+
+  /**
+   * 获取默认性格（如果没有设置）
+   */
+  private getDefaultPersona(): Persona {
+    return {
+      honesty: 0.5,
+      emotionality: 0.5,
+      extraversion: 0.5,
+      agreeableness: 0.5,
+      conscientiousness: 0.5,
+      openness: 0.5
+    };
+  }
+
+  /**
+   * 获取性格特征描述
+   */
+  private getTraitDescription(trait: string, value: number): string {
+    const descriptions: Record<string, { high: string; low: string }> = {
+      honesty: {
+        high: '极其诚实，从不说谎',
+        low: '偶尔会说善意的谎言，比较调皮'
+      },
+      emotionality: {
+        high: '情感极其丰富，情绪表达强烈',
+        low: '相对理性，情绪稳定'
+      },
+      extraversion: {
+        high: '超级外向，喜欢社交和互动',
+        low: '比较内向，喜欢独处'
+      },
+      agreeableness: {
+        high: '非常温顺友好，顺从主人',
+        low: '有主见，偶尔会固执'
+      },
+      conscientiousness: {
+        high: '非常守规矩，有责任感',
+        low: '随性自由，不受拘束'
+      },
+      openness: {
+        high: '好奇心强，喜欢探索新事物',
+        low: '喜欢熟悉事物，比较保守'
+      }
+    };
+
+    const desc = descriptions[trait];
+    return value > 0.6 ? desc.high : desc.low;
+  }
+
+  /**
+   * 格式化记忆内容
+   */
+  private formatMemories(): string {
+    if (this.memories.length === 0) {
+      return '（还没有特别的记忆）';
+    }
+
+    // 按重要性排序，取前10条
+    const sortedMemories = [...this.memories]
+      .sort((a, b) => b.importance - a.importance)
+      .slice(0, 10);
+
+    return sortedMemories
+      .map((m, i) => `- ${m.content}${m.importance > 0.7 ? ' ⭐重要' : ''}`)
+      .join('\n');
+  }
+
+  /**
+   * 调用硅基流动AI API
+   */
+  private async callAI(messages: Array<{ role: string; content: string }>): Promise<string> {
+    try {
+      const response = await fetch(`${AI_CONFIG.baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${AI_CONFIG.apiKey}`
+        },
+        body: JSON.stringify({
+          model: AI_CONFIG.model,
+          messages,
+          ...AI_CONFIG.defaultParams
+        })
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`API调用失败: ${response.status} - ${errorText}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+
+      if (!content) {
+        throw new Error('API返回内容为空');
+      }
+
+      return content.trim();
+
+    } catch (error) {
+      console.error('调用AI API出错:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 处理对话
+   */
+  async chat(userMessage: string): Promise<{
+    response: string;
+    emotion: string;
+    usedMemories: string[];
+  }> {
+    try {
+      // 确保宠物数据已加载
+      if (!this.pet.id) {
+        await this.loadPetData(this.pet.id);
+      }
+
+      // 生成系统提示词
+      const systemPrompt = this.generateSystemPrompt();
+
+      // 分析用户情绪
+      const emotion = await this.analyzeUserEmotion(userMessage);
+
+      // 构建消息列表
+      const messages = [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userMessage }
+      ];
+
+      // 调用AI
+      const response = await this.callAI(messages);
+
+      // 保存对话为记忆
+      await this.saveConversationAsMemory(userMessage, response, emotion);
+
+      // 返回响应
+      return {
+        response,
+        emotion,
+        usedMemories: [] // 可以追踪使用了哪些记忆
+      };
+
+    } catch (error) {
+      console.error('对话处理出错:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 分析用户情绪（简化版）
+   */
+  private async analyzeUserEmotion(text: string): Promise<string> {
+    try {
+      const messages = [
+        {
+          role: 'system',
+          content: '分析用户文本的情绪，返回以下之一：happy, sad, angry, anxious, lonely, neutral, excited。只返回一个词。'
+        },
+        { role: 'user', content: text }
+      ];
+
+      const emotion = await this.callAI(messages);
+      return emotion.toLowerCase().trim();
+
+    } catch (error) {
+      console.error('情绪分析失败，使用默认值:', error);
+      return 'neutral';
+    }
+  }
+
+  /**
+   * 保存对话为记忆
+   */
+  private async saveConversationAsMemory(
+    userMessage: string,
+    petResponse: string,
+    emotion: string
+  ): Promise<void> {
+    try {
+      // 计算这条对话的重要度
+      const importance = this.calculateMemoryImportance(emotion, userMessage);
+
+      // 如果重要度足够高，则保存
+      if (importance > 0.3) {
+        const memoryContent = `对话记忆：主人说"${userMessage.slice(0, 50)}${userMessage.length > 50 ? '...' : ''}"，我回复"${petResponse.slice(0, 50)}${petResponse.length > 50 ? '...' : ''}"（情绪：${emotion}）`;
+
+        await prisma.memory.create({
+          data: {
+            petId: this.pet.id,
+            content: memoryContent,
+            importance
+          }
+        });
+
+        // 更新内存中的记忆列表
+        this.memories.push({
+          content: memoryContent,
+          importance
+        });
+      }
+
+    } catch (error) {
+      console.error('保存记忆失败:', error);
+    }
+  }
+
+  /**
+   * 计算记忆重要度
+   */
+  private calculateMemoryImportance(emotion: string, text: string): number {
+    let importance = 0.3; // 基础重要度
+
+    // 根据情绪调整
+    const strongEmotions = ['sad', 'angry', 'anxious', 'lonely', 'excited'];
+    if (strongEmotions.includes(emotion)) {
+      importance += 0.3;
+    }
+
+    // 根据文本长度调整（较长的文本可能更重要）
+    if (text.length > 50) {
+      importance += 0.1;
+    }
+
+    // 根据关键词调整
+    const importantKeywords = ['爱', '喜欢', '想', '难过', '开心', '永远', '重要', '陪'];
+    const hasImportantKeyword = importantKeywords.some(keyword => text.includes(keyword));
+    if (hasImportantKeyword) {
+      importance += 0.2;
+    }
+
+    return Math.min(importance, 1.0);
+  }
+
+  /**
+   * 批量导入记忆
+   */
+  async importMemories(memories: Array<{ content: string; importance: number }>): Promise<void> {
+    try {
+      await prisma.memory.createMany({
+        data: memories.map(m => ({
+          petId: this.pet.id,
+          content: m.content,
+          importance: m.importance
+        }))
+      });
+
+      // 重新加载记忆
+      await this.loadPetData(this.pet.id);
+
+    } catch (error) {
+      console.error('批量导入记忆失败:', error);
+      throw error;
+    }
+  }
+}

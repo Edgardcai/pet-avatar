@@ -1,0 +1,44 @@
+// prisma/schema.prisma
+// 默认 SQLite 开发环境；生产可改为 postgresql
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Pet {
+  id          Int      @id @default(autoincrement())
+  name        String
+  species     String   // cat/dog
+  breed       String?
+  appearance  String?  // JSON string for color/size
+
+  persona     Persona?
+  memories    Memory[]
+}
+
+model Persona {
+  id               Int    @id @default(autoincrement())
+  petId            Int    @unique
+  honesty          Float  @default(0.5)
+  emotionality     Float  @default(0.5)
+  extraversion     Float  @default(0.5)
+  agreeableness    Float  @default(0.5)
+  conscientiousness Float @default(0.5)
+  openness         Float  @default(0.5)
+
+  pet Pet @relation(fields: [petId], references: [id])
+}
+
+model Memory {
+  id        Int    @id @default(autoincrement())
+  petId     Int
+  content   String
+  importance Float @default(0.5)
+
+  pet Pet @relation(fields: [petId], references: [id])
+}

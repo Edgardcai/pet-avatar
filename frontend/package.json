@@ -1,0 +1,23 @@
+{
+  "name": "pet-avatar-frontend",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.24",
+    "@types/react-dom": "^18.2.9",
+    "@types/webrtc": "^0.0.45",
+    "typescript": "^5.6.2",
+    "vite": "^5.0.0"
+  }
+}
