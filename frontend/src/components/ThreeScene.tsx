@@ -296,7 +296,7 @@ function createDogModel(group: THREE.Group, material: THREE.Material) {
 
   positions.forEach(pos => {
     const leg = new THREE.Mesh(legGeometry, legMaterial);
-    leg.position.set(...pos);
+    leg.position.set(pos[0], pos[1], pos[2]);
     leg.castShadow = true;
     group.add(leg);
   });

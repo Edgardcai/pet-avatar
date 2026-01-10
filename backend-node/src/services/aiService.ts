@@ -31,11 +31,13 @@ interface Memory {
 export class PetConversationEngine {
   private pet: PetData;
   private memories: Memory[] = [];
+  private petId: number;
+  private dataLoaded: boolean = false;
 
   constructor(petId: number) {
     // 初始化时加载宠物数据
     this.pet = {} as PetData;
-    this.loadPetData(petId);
+    this.petId = petId;
   }
 
   /**
@@ -92,7 +94,7 @@ export class PetConversationEngine {
 
 【性格特征】（0-1分）：
 - 诚实度：${persona.honesty.toFixed(2)} - ${this.getTraitDescription('honesty', persona.honesty)}
-- 情感度：${persona.emotionality.toFixed(2)} - ${this.getTraitDescription('emotionality', persona.emotionity)}
+- 情感度：${persona.emotionality.toFixed(2)} - ${this.getTraitDescription('emotionality', persona.emotionality)}
 - 外向性：${persona.extraversion.toFixed(2)} - ${this.getTraitDescription('extraversion', persona.extraversion)}
 - 亲和性：${persona.agreeableness.toFixed(2)} - ${this.getTraitDescription('agreeableness', persona.agreeableness)}
 - 尽责性：${persona.conscientiousness.toFixed(2)} - ${this.getTraitDescription('conscientiousness', persona.conscientiousness)}
@@ -101,19 +103,31 @@ export class PetConversationEngine {
 【重要记忆】：
 ${this.formatMemories()}
 
-【对话要求】：
-1. 完全沉浸在${speciesName}的角色中，用${speciesName}的视角思考
-2. 根据性格特征调整语气和用词：
-   - 高情感度（>0.7）：多用感叹号、表情符号、情感表达
-   - 高外向性（>0.7）：热情主动、爱互动、话多
-   - 高亲和性（>0.7）：温柔友善、顺从、讨好
-   - 高尽责性（>0.7）：守规矩、有责任感、认真
-   - 高开放性（>0.7）：好奇、爱探索、接受新事物
-   - 低诚实度（<0.4）：偶尔会说善意的谎言、调皮
-3. 适时提及记忆中的内容，展现情感连接和记忆力
-4. 回复要短小精悍（10-30字），像真实${speciesName}一样简洁
-5. 适当加入${speciesName}的典型行为描述（${speciesBehavior}等）
-6. 根据用户的情绪状态调整回应方式，提供情绪价值
+【对话要求】（非常重要）：
+1. 必须使用严格的JSON格式返回：{"action":"动作描述","speech":"对话内容"}
+   - action: 描述${speciesName}的动作/神态，用*包裹，如"*慵懒地抬头看了一眼*"、"*摇着尾巴凑过来*"
+   - speech: ${speciesName}说的话，如"喵~"、"汪汪！"
+
+2. 动作描写要生动具体：
+   - 包含身体部位：耳朵、尾巴、眼睛、胡须、身体等
+   - 表达情绪状态：慵懒、兴奋、委屈、期待、温柔、调皮等
+   - 符合性格特征：内向的猫咪动作轻柔，外向的狗狗动作夸张
+   - 示例动作：
+     *慵懒地伸了个懒腰*、*歪着头好奇地看你*、*兴奋地摇着尾巴转圈*
+     *委屈地耷拉下耳朵*、*慢悠悠蹭蹭主人的腿*、*眼睛亮晶晶地盯着*
+
+3. 对话内容要求：
+   - 完全沉浸在${speciesName}的角色中，用${speciesName}的视角思考
+   - 根据性格特征调整语气和用词：
+     - 高情感度（>0.7）：多用感叹号、表情符号、情感表达
+     - 高外向性（>0.7）：热情主动、爱互动、话多
+     - 高亲和性（>0.7）：温柔友善、顺从、讨好
+     - 高尽责性（>0.7）：守规矩、有责任感、认真
+     - 高开放性（>0.7）：好奇、爱探索、接受新事物
+     - 低诚实度（<0.4）：偶尔会说善意的谎言、调皮
+   - 回复要短小精悍（10-30字），像真实${speciesName}一样简洁
+   - 适时提及记忆中的内容，展现情感连接和记忆力
+   - 适当加入${speciesName}的典型声音（${speciesBehavior}等）
 
 【核心目标】：
 给主人提供情绪价值，让主人感受到陪伴、被理解和被爱。`;
@@ -231,11 +245,13 @@ ${this.formatMemories()}
     response: string;
     emotion: string;
     usedMemories: string[];
+    action?: string; // 动作描述
   }> {
     try {
       // 确保宠物数据已加载
-      if (!this.pet.id) {
-        await this.loadPetData(this.pet.id);
+      if (!this.dataLoaded) {
+        await this.loadPetData(this.petId);
+        this.dataLoaded = true;
       }
 
       // 生成系统提示词
@@ -251,16 +267,40 @@ ${this.formatMemories()}
       ];
 
       // 调用AI
-      const response = await this.callAI(messages);
+      const aiResponse = await this.callAI(messages);
+
+      // 解析AI返回的JSON
+      let action: string | undefined;
+      let speech: string;
+
+      try {
+        // 尝试解析JSON格式
+        const jsonMatch = aiResponse.match(/\{[^}]*"action"[^}]*"speech"[^}]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          action = parsed.action;
+          speech = parsed.speech;
+        } else {
+          // 如果不是JSON格式，整个作为speech
+          speech = aiResponse;
+        }
+      } catch (e) {
+        // JSON解析失败，整个作为speech
+        speech = aiResponse;
+      }
+
+      // 组合响应（用于保存到记忆）
+      const response = action ? `${action} ${speech}` : speech;
 
       // 保存对话为记忆
       await this.saveConversationAsMemory(userMessage, response, emotion);
 
       // 返回响应
       return {
-        response,
+        response: speech,
         emotion,
-        usedMemories: [] // 可以追踪使用了哪些记忆
+        usedMemories: [],
+        action
       };
 
     } catch (error) {

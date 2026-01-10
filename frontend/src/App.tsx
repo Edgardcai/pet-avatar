@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import ThreeScene from './components/ThreeScene';
+import ThreeSceneEnhanced from './components/ThreeSceneEnhanced';
 import PetList from './components/PetList';
 import PetChat from './components/PetChat';
 
@@ -21,6 +21,7 @@ interface Pet {
 
 export default function App() {
   const [selectedPet, setSelectedPet] = useState<Pet | null>(null);
+  const [actionText, setActionText] = useState<string>(''); // 新增：动作描述文本
 
   return (
     <div style={{
@@ -44,7 +45,7 @@ export default function App() {
       <div style={{ position: 'relative' }}>
         {selectedPet ? (
           <>
-            <ThreeScene pet={selectedPet} />
+            <ThreeSceneEnhanced pet={selectedPet} actionText={actionText} />
             <div style={{
               position: 'absolute',
               top: 16,
@@ -86,6 +87,7 @@ export default function App() {
             petId={selectedPet.id}
             petName={selectedPet.name}
             species={selectedPet.species}
+            onActionChange={setActionText}
           />
         ) : (
           <div style={{

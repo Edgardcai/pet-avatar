@@ -11,9 +11,10 @@ interface PetChatProps {
   petId: number;
   petName: string;
   species: 'cat' | 'dog';
+  onActionChange?: (action: string) => void; // 新增：回调函数传递动作
 }
 
-export default function PetChat({ petId, petName, species }: PetChatProps) {
+export default function PetChat({ petId, petName, species, onActionChange }: PetChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -53,6 +54,11 @@ export default function PetChat({ petId, petName, species }: PetChatProps) {
       }
 
       const data = await response.json();
+
+      // 如果有动作描述，传递给父组件显示在3D场景中
+      if (data.action && onActionChange) {
+        onActionChange(data.action);
+      }
 
       const petMessage: Message = {
         role: 'pet',
@@ -225,10 +231,7 @@ export default function PetChat({ petId, petName, species }: PetChatProps) {
             border: '1px solid #d1d5db',
             borderRadius: 20,
             fontSize: 14,
-            outline: 'none',
-            ':focus': {
-              borderColor: '#3b82f6'
-            }
+            outline: 'none'
           }}
         />
         <button
