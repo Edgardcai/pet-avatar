@@ -61,7 +61,8 @@ export interface AnimationParams {
     blendTime?: number;
 }
 
-// 状态转换规则
+// 状态转换规则 - 保留供将来使用
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 interface StateTransition {
     from: AnimationState;
     to: AnimationState;
@@ -94,6 +95,8 @@ export class PetAnimationStateMachine {
 
     // 呼吸和待机动画参数
     private breathePhase: number = 0;
+    // idlePhase保留供将来使用
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     private idlePhase: number = 0;
     private blinkTimer: number = 0;
 
@@ -126,8 +129,10 @@ export class PetAnimationStateMachine {
 
     /**
      * 切换到新状态
+     * @param newState 目标状态
+     * @param _params 保留供将来使用的参数
      */
-    transitionTo(newState: AnimationState, params?: Partial<AnimationParams>): void {
+    transitionTo(newState: AnimationState, _params?: Partial<AnimationParams>): void {
         if (newState === this.currentState) return;
 
         console.log(`[AnimationStateMachine] 状态转换: ${this.currentState} → ${newState}`);
@@ -234,7 +239,7 @@ export class PetAnimationStateMachine {
     /**
      * 待机动画
      */
-    private animateIdle(time: number, deltaTime: number): void {
+    private animateIdle(time: number, _deltaTime: number): void {
         // 保持自然站姿，轻微摆动
         if (this.bodyParts.body) {
             this.bodyParts.body.rotation.x = Math.sin(time * 0.5) * 0.02;
@@ -259,7 +264,7 @@ export class PetAnimationStateMachine {
     /**
      * 坐下动画
      */
-    private animateSit(time: number, deltaTime: number): void {
+    private animateSit(time: number, _deltaTime: number): void {
         const progress = Math.min(time / 0.5, 1.0);
         const easeProgress = this.easeInOutCubic(progress);
 
@@ -288,7 +293,7 @@ export class PetAnimationStateMachine {
     /**
      * 趴下动画
      */
-    private animateLie(time: number, deltaTime: number): void {
+    private animateLie(time: number, _deltaTime: number): void {
         const progress = Math.min(time / 0.8, 1.0);
         const easeProgress = this.easeInOutCubic(progress);
 
@@ -314,7 +319,7 @@ export class PetAnimationStateMachine {
     /**
      * 摇尾巴动画（强化版）
      */
-    private animateWagTail(time: number, deltaTime: number): void {
+    private animateWagTail(time: number, _deltaTime: number): void {
         if (!this.bodyParts.tail) return;
 
         const speed = 5 + this.personality.extraversion * 3;
@@ -335,7 +340,7 @@ export class PetAnimationStateMachine {
     /**
      * 伸懒腰动画
      */
-    private animateStretch(time: number, deltaTime: number): void {
+    private animateStretch(time: number, _deltaTime: number): void {
         const duration = 2.0;
         const progress = Math.min(time / duration, 1.0);
 
@@ -369,7 +374,7 @@ export class PetAnimationStateMachine {
     /**
      * 抖动身体动画
      */
-    private animateShake(time: number, deltaTime: number): void {
+    private animateShake(time: number, _deltaTime: number): void {
         const duration = 1.0;
         const progress = Math.min(time / duration, 1.0);
         const shakeSpeed = 15;
@@ -395,7 +400,7 @@ export class PetAnimationStateMachine {
     /**
      * 跳跃动画
      */
-    private animateJump(time: number, deltaTime: number): void {
+    private animateJump(time: number, _deltaTime: number): void {
         const duration = 0.6;
         const progress = Math.min(time / duration, 1.0);
 
@@ -434,7 +439,7 @@ export class PetAnimationStateMachine {
     /**
      * 兴奋动画
      */
-    private animateExcited(time: number, deltaTime: number): void {
+    private animateExcited(time: number, _deltaTime: number): void {
         // 组合：快速摇尾巴 + 跳跃 + 转圈
         if (this.bodyParts.tail) {
             this.bodyParts.tail.rotation.y = Math.sin(time * 10) * 0.6;
@@ -453,7 +458,7 @@ export class PetAnimationStateMachine {
     /**
      * 悲伤动画
      */
-    private animateSad(time: number, deltaTime: number): void {
+    private animateSad(_time: number, _deltaTime: number): void {
         // 身体下沉
         if (this.bodyParts.body) {
             this.bodyParts.body.position.y = -0.2;

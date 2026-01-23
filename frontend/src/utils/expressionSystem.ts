@@ -41,6 +41,7 @@ export class PetExpressionSystem {
 
     // 瞳孔大小和位置
     private pupilScale: { left: number; right: number } = { left: 1, right: 1 };
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     private pupilPosition: { x: number; y: number } = { x: 0, y: 0 };
 
     // 耳朵状态
@@ -53,6 +54,7 @@ export class PetExpressionSystem {
         };
 
     // 眼睑状态（0=完全睁开, 1=完全闭合）
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     private eyelidClosure: number = 0;
 
     // 胡须状态
@@ -338,7 +340,7 @@ export class PetExpressionSystem {
     /**
      * 中性表情
      */
-    private applyNeutralExpression(intensity: number): void {
+    private applyNeutralExpression(_intensity: number): void {
         this.setEyeScale(1.0, 1.0);
         this.setPupilScale(1.0);
         this.setEarRotation('left', { x: 0, y: 0, z: 0 });
@@ -349,7 +351,7 @@ export class PetExpressionSystem {
     /**
      * 微表情（细微的随机变化）
      */
-    private applyMicroExpressions(deltaTime: number): void {
+    private applyMicroExpressions(_deltaTime: number): void {
         const time = Date.now() * 0.001;
 
         // 瞳孔微微闪动

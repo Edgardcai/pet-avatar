@@ -12,6 +12,9 @@ import {
     emotionToExpression,
     FacialFeatures
 } from '../utils/expressionSystem';
+import { getModelByBreed } from '../config/petModels';
+import { PetCustomizer } from '../utils/petCustomizer';
+import { PetCustomization } from '../types/petCustomization';
 
 interface Pet {
     id: number;
@@ -33,16 +36,17 @@ interface Props {
     pet: Pet;
     actionText?: string;
     emotion?: string;
+    customization?: PetCustomization;
 }
 
-export default function ThreeSceneAdvanced({ pet, actionText, emotion }: Props) {
+export default function ThreeSceneAdvanced({ pet, actionText, emotion, customization }: Props) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const sceneRef = useRef<THREE.Scene | null>(null);
     const modelRef = useRef<THREE.Group | null>(null);
     const animationMachineRef = useRef<PetAnimationStateMachine | null>(null);
     const expressionSystemRef = useRef<PetExpressionSystem | null>(null);
+    const customizerRef = useRef<PetCustomizer | null>(null);
     const [isModelLoaded, setIsModelLoaded] = useState(false);
-    const [loadingProgress] = useState(0);
 
     // 处理动作文本变化
     useEffect(() => {
@@ -73,6 +77,14 @@ export default function ThreeSceneAdvanced({ pet, actionText, emotion }: Props) 
             }
         }
     }, [emotion]);
+
+    // 处理自定义参数变化
+    useEffect(() => {
+        if (customization && customizerRef.current) {
+            console.log('[ThreeSceneAdvanced] 应用自定义配置:', customization);
+            customizerRef.current.applyCustomization(customization);
+        }
+    }, [customization]);
 
     useEffect(() => {
         if (!canvasRef.current) return;
@@ -142,6 +154,14 @@ export default function ThreeSceneAdvanced({ pet, actionText, emotion }: Props) 
                 modelRef.current = model;
                 scene.add(model);
                 setIsModelLoaded(true);
+
+                // 初始化自定义器
+                customizerRef.current = new PetCustomizer(model);
+
+                // 应用自定义配置
+                if (customization) {
+                    customizerRef.current.applyCustomization(customization);
+                }
 
                 // 初始化动画系统
                 const bodyParts = extractBodyParts(model);
@@ -250,9 +270,6 @@ export default function ThreeSceneAdvanced({ pet, actionText, emotion }: Props) 
                         {pet.species === 'cat' ? '🐱' : '🐶'}
                     </div>
                     <div>正在加载宠物模型...</div>
-                    <div style={{ marginTop: 8, fontSize: 12 }}>
-                        {loadingProgress > 0 && `${Math.round(loadingProgress)}%`}
-                    </div>
                 </div>
             )}
 
@@ -307,8 +324,47 @@ function createGround(scene: THREE.Scene): void {
  * 加载宠物模型
  */
 async function loadPetModel(pet: Pet): Promise<THREE.Group | null> {
-    // 尝试加载GLTF模型
-    const modelPath = pet.species === 'cat'
+    // 优先尝试加载真实模型（根据品种）
+    const petModelConfig = getModelByBreed(pet.species, pet.breed);
+
+    if (petModelConfig) {
+        console.log('[loadPetModel] 尝试加载真实模型:', petModelConfig.name);
+        try {
+            const loader = new GLTFLoader();
+            const gltf = await new Promise<any>((resolve, reject) => {
+                loader.load(
+                    petModelConfig.path,
+                    resolve,
+                    (progress) => {
+                        const percent = (progress.loaded / progress.total * 100).toFixed(2);
+                        console.log(`加载进度: ${percent}%`);
+                    },
+                    reject
+                );
+            });
+
+            const model = gltf.scene;
+            model.scale.set(1, 1, 1);
+            model.position.set(0, 0, 0);
+
+            // 启用阴影
+            model.traverse((child: THREE.Object3D) => {
+                if (child instanceof THREE.Mesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+
+            console.log('[loadPetModel] 真实模型加载成功:', petModelConfig.name);
+            return model;
+
+        } catch (error) {
+            console.warn('[loadPetModel] 真实模型加载失败，尝试备用路径:', error);
+        }
+    }
+
+    // 回退：尝试加载默认GLTF模型
+    const defaultModelPath = pet.species === 'cat'
         ? '/models/cat/scene.gltf'
         : '/models/dog-gltf/scene.gltf';
 
@@ -316,7 +372,7 @@ async function loadPetModel(pet: Pet): Promise<THREE.Group | null> {
         const loader = new GLTFLoader();
         const gltf = await new Promise<any>((resolve, reject) => {
             loader.load(
-                modelPath,
+                defaultModelPath,
                 resolve,
                 (progress) => {
                     console.log(`加载进度: ${(progress.loaded / progress.total * 100).toFixed(2)}%`);
@@ -337,11 +393,12 @@ async function loadPetModel(pet: Pet): Promise<THREE.Group | null> {
             }
         });
 
+        console.log('[loadPetModel] 默认GLTF模型加载成功');
         return model;
 
     } catch (error) {
-        console.warn('GLTF模型加载失败，使用程序化模型:', error);
-        // 回退到程序化模型
+        console.warn('[loadPetModel] GLTF模型加载失败，使用程序化模型:', error);
+        // 最终回退到程序化模型
         return createProceduralPetModel(pet);
     }
 }

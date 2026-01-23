@@ -2,6 +2,8 @@ import { useState } from 'react';
 import ThreeSceneAdvanced from './components/ThreeSceneAdvanced';
 import PetList from './components/PetList';
 import PetChat from './components/PetChat';
+import PetCustomizationPanel from './components/PetCustomizationPanel';
+import { PetCustomization, getRecommendedCustomization } from './types/petCustomization';
 
 interface Pet {
   id: number;
@@ -23,6 +25,19 @@ export default function App() {
   const [selectedPet, setSelectedPet] = useState<Pet | null>(null);
   const [actionText, setActionText] = useState<string>(''); // 动作描述文本
   const [emotion, setEmotion] = useState<string>('neutral'); // 情绪状态
+  const [customization, setCustomization] = useState<PetCustomization | undefined>();
+  const [showCustomization, setShowCustomization] = useState(false);
+
+  // 当选择新宠物时，重置自定义参数
+  const handleSelectPet = (pet: Pet | null) => {
+    setSelectedPet(pet);
+    if (pet) {
+      const recommended = getRecommendedCustomization(pet.species, pet.breed || '');
+      setCustomization(recommended);
+    } else {
+      setCustomization(undefined);
+    }
+  };
 
   return (
     <div style={{
@@ -37,7 +52,7 @@ export default function App() {
         backgroundColor: 'white'
       }}>
         <PetList
-          onSelectPet={setSelectedPet}
+          onSelectPet={handleSelectPet}
           selectedPetId={selectedPet?.id}
         />
       </div>
@@ -50,6 +65,7 @@ export default function App() {
               pet={selectedPet}
               actionText={actionText}
               emotion={emotion}
+              customization={customization}
             />
             <div style={{
               position: 'absolute',
@@ -66,6 +82,53 @@ export default function App() {
                 {selectedPet.breed && ` · ${selectedPet.breed}`}
               </p>
             </div>
+
+            {/* 自定义按钮 */}
+            <button
+              onClick={() => setShowCustomization(!showCustomization)}
+              style={{
+                position: 'absolute',
+                top: 16,
+                right: 16,
+                padding: '8px 16px',
+                backgroundColor: showCustomization ? '#3b82f6' : 'white',
+                color: showCustomization ? 'white' : '#1f2937',
+                border: '1px solid #e5e7eb',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 14,
+                fontWeight: 500,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                transition: 'all 0.3s'
+              }}
+            >
+              🎨 {showCustomization ? '关闭自定义' : '自定义外观'}
+            </button>
+
+            {/* 自定义面板 */}
+            {showCustomization && customization && (
+              <div style={{
+                position: 'absolute',
+                top: 72,
+                right: 16,
+                width: 340,
+                maxHeight: 'calc(100vh - 120px)',
+                overflow: 'auto',
+                backgroundColor: 'white',
+                borderRadius: 12,
+                boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+                zIndex: 10
+              }}>
+                <PetCustomizationPanel
+                  species={selectedPet.species}
+                  customization={customization}
+                  onCustomizationChange={setCustomization}
+                  onBreedChange={(newBreed) => {
+                    setSelectedPet({ ...selectedPet, breed: newBreed });
+                  }}
+                />
+              </div>
+            )}
           </>
         ) : (
           <div style={{
