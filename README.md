@@ -19,10 +19,15 @@
 - [核心功能](#-核心功能)
 - [技术架构](#-技术架构)
 - [快速开始](#-快速开始)
-- [3D优化系统](#-3d优化系统)
-- [3D模型设置](#-3d模型设置)
+  - [基础安装](#基础安装)
+  - [照片生成3D设置](#照片生成3d设置)
+- [3D模型系统](#-3d模型系统)
+  - [模型下载指南](#模型下载指南)
+  - [照片生成3D详细教程](#照片生成3d详细教程)
+- [测试指南](#-测试指南)
 - [API文档](#-api文档)
 - [项目结构](#-项目结构)
+- [故障排查](#-故障排查)
 - [开发路线](#-开发路线)
 - [License](#-license)
 
@@ -644,7 +649,433 @@ git push origin feature/your-feature
 
 ---
 
-## 📄 License
+## � 3D模型系统
+
+### 模型加载优先级
+系统按以下顺序尝试加载3D模型：
+1. **用户上传的照片生成模型** (`/models/generated/`)
+2. **手动下载的真实模型** (`/models/realistic/cat|dog/`)  
+3. **默认GLTF模型** (`/models/cat/` 或 `/models/dog-gltf/`)
+4. **程序化生成模型** (最终回退)
+
+<details>
+<summary><b>📥 模型下载完整指南</b></summary>
+
+### 推荐模型资源
+
+#### 🐱 猫咪模型
+**Sketchfab（推荐）**
+- 访问: https://sketchfab.com/search?q=cat+rigged+free
+- 筛选: Downloadable + Animated
+- 推荐模型:
+  - Cat - Rigged: https://sketchfab.com/3d-models/cat-f151e07f28114c4492b9cf7f998e2de6
+  - Realistic Cat: 搜索 "tabby cat rigged"
+
+**Poly Pizza（完全免费CC0）**
+- 访问: https://poly.pizza/
+- 搜索: `cat` 或 `kitten`
+
+#### 🐶 狗狗模型
+- Dog GLTF: https://sketchfab.com/3d-models/dog-gltf-e8e5140e4ca04b7f98b9f747ad94914e
+- 搜索关键词: "german shepherd rigged", "golden retriever free"
+
+### 下载步骤
+1. 注册Sketchfab账号
+2. 选择模型点击 **Download 3D Model**
+3. 选择格式：**glTF 2.0 (.glb)**
+4. 下载并解压
+
+### 文件命名规范
+```bash
+# 放置到 frontend/public/models/realistic/cat/ 或 dog/
+cat_tabby.glb           # 虎斑猫
+cat_persian.glb         # 波斯猫
+dog_shepherd.glb        # 德国牧羊犬
+dog_husky.glb           # 哈士奇
+dog_golden.glb          # 金毛
+```
+
+### 模型优化（可选）
+```bash
+# 安装工具
+npm install -g @gltf-transform/cli
+
+# 优化模型
+cd frontend/public/models/realistic/cat
+gltf-transform optimize input.glb output.glb
+
+# Draco压缩（减少70%大小）
+gltf-transform draco output.glb final.glb
+```
+
+### 预览和测试
+- **GLTF Viewer**: https://gltf-viewer.donmccurdy.com/
+- **Three.js Editor**: https://threejs.org/editor/
+
+拖拽.glb文件检查：
+- ✅ 模型完整性
+- ✅ 动画播放
+- ✅ 材质纹理
+- ✅ 文件大小（建议<5MB）
+
+</details>
+
+<details>
+<summary><b>📸 照片生成3D详细教程</b></summary>
+
+### 功能介绍
+使用Meshy.ai AI技术从宠物照片自动生成3D模型：
+- ⏱️ **生成时间**: 2-5分钟
+- 💰 **费用**: 约$0.08/次
+- 📊 **质量**: PBR材质，10000面三角形
+- 📋 **支持格式**: JPG, PNG, WebP (< 10MB)
+
+### 快速设置（5分钟）
+
+#### 1. 获取API密钥
+1. 注册: https://www.meshy.ai/
+2. 获取密钥: https://app.meshy.ai/api
+3. 复制 `msy_xxxxxxxx...` 格式的密钥
+
+#### 2. 配置后端
+```bash
+# 编辑 backend-node/.env
+echo 'MESHY_API_KEY=msy_你的实际密钥' >> backend-node/.env
+
+# 验证配置
+curl http://localhost:3000/api/photo3d/check
+# 应返回: {"available": true, "apiConfigured": true}
+```
+
+#### 3. 使用功能
+1. 打开 http://localhost:5173
+2. 点击 **"📸 从照片生成3D模型"**
+3. 上传清晰的宠物照片
+4. 输入名字，选择物种
+5. 等待2-5分钟自动生成
+
+### 照片要求
+✅ **推荐**:
+- 清晰高分辨率（1024x1024+）
+- 完整身体（头+身体+四肢）
+- 正面或3/4侧面
+- 简洁背景，光线均匀
+- 站立姿势
+
+❌ **避免**:
+- 模糊或低分辨率
+- 严重遮挡
+- 极端角度
+- 多只宠物
+- 强烈光线对比
+
+### API接口
+```typescript
+// 上传照片
+POST /api/photo3d/upload
+Body: FormData { photo, petName, species }
+
+// 查询进度
+GET /api/photo3d/status/:taskId
+Response: { status, progress, modelUrl }
+
+// 下载模型
+POST /api/photo3d/download/:taskId
+Body: { filename }
+
+// 检查服务
+GET /api/photo3d/check
+Response: { available, apiConfigured }
+```
+
+### 生成流程
+1. **上传** (< 5秒): 照片 → Meshy.ai API
+2. **处理** (2-5分钟): AI分析 → 3D重建 → 纹理映射
+3. **下载** (< 10秒): GLB文件 → `/models/generated/`
+4. **显示**: 自动加载到3D场景
+
+### 费用说明
+- **免费额度**: 新用户200-500积分
+- **照片转3D**: 8积分/次 (~$0.08)
+- **最小充值**: $10 (1250积分)
+
+### 故障排查
+
+**问题1: API不可用**
+```bash
+# 检查环境变量
+cat backend-node/.env | grep MESHY
+# 重启后端
+pkill -f "tsx watch" && cd backend-node && npm run dev
+```
+
+**问题2: 生成失败**
+- 检查照片格式（JPG/PNG/WebP）
+- 确认文件<10MB
+- 查看后端日志错误信息
+
+**问题3: 模型无法显示**
+- 刷新页面
+- 检查 `frontend/public/models/generated/` 是否有文件
+- 在 https://gltf-viewer.donmccurdy.com/ 预览GLB文件
+
+</details>
+
+---
+
+## 🧪 测试指南
+
+<details>
+<summary><b>完整测试清单</b></summary>
+
+### 环境检查
+```bash
+# Node版本
+node --version  # >= 18
+
+# 依赖安装
+cd backend-node && npm list axios multer form-data
+cd frontend && npm list
+
+# 目录结构
+ls frontend/public/models/{generated,realistic/cat,realistic/dog}/
+```
+
+### 配置检查
+```bash
+# API密钥
+cat backend-node/.env | grep MESHY_API_KEY
+
+# 服务健康
+curl http://localhost:3000/api/health
+curl http://localhost:3000/api/photo3d/check
+```
+
+### 功能测试
+
+#### 1. 模型下载测试
+- [ ] 运行 `./download_models.sh` 显示下载指南
+- [ ] 从Sketchfab下载一个模型
+- [ ] 放入 `realistic/cat/` 或 `realistic/dog/`
+- [ ] 刷新前端，验证模型加载
+
+#### 2. 照片生成3D测试
+- [ ] API健康检查通过
+- [ ] 上传照片创建任务
+- [ ] 进度跟踪显示正常
+- [ ] 模型自动下载到generated/
+- [ ] 3D场景正确显示模型
+
+#### 3. 端到端测试
+```bash
+# 完整流程测试脚本
+TEST_PHOTO="test_cat.jpg"
+
+# 1. 上传
+RESULT=$(curl -s -X POST http://localhost:3000/api/photo3d/upload \
+  -F "photo=@$TEST_PHOTO" \
+  -F "petName=测试猫" \
+  -F "species=cat")
+
+TASK_ID=$(echo $RESULT | jq -r '.taskId')
+
+# 2. 轮询状态
+while true; do
+  STATUS=$(curl -s http://localhost:3000/api/photo3d/status/$TASK_ID | jq -r '.status')
+  echo "状态: $STATUS"
+  [ "$STATUS" = "succeeded" ] && break
+  sleep 5
+done
+
+# 3. 下载模型
+curl -s -X POST http://localhost:3000/api/photo3d/download/$TASK_ID \
+  -H "Content-Type: application/json" \
+  -d '{"filename": "test.glb"}'
+
+# 4. 验证文件
+ls -lh frontend/public/models/generated/test.glb
+```
+
+#### 4. 错误处理测试
+- [ ] 无效API密钥 → 返回认证错误
+- [ ] 文件格式错误 → 返回400错误
+- [ ] 文件过大(>10MB) → 返回413错误
+- [ ] 无效taskId → 返回404错误
+
+### 性能测试
+```bash
+# 响应时间
+time curl http://localhost:3000/api/health
+time curl http://localhost:3000/api/photo3d/check
+
+# 内存占用
+ps aux | grep "tsx watch"
+# 预期: < 500MB
+```
+
+### 测试结果
+- [ ] 所有API端点正常响应
+- [ ] 模型文件正确下载
+- [ ] 3D场景流畅渲染
+- [ ] 错误处理符合预期
+- [ ] 性能指标在合理范围
+
+</details>
+
+---
+
+## 🐛 故障排查
+
+<details>
+<summary><b>常见问题解决方案</b></summary>
+
+### 1. 白屏或无法加载
+**症状**: 点击宠物选择后显示白屏
+
+**解决方案**:
+```bash
+# 检查后端是否运行
+curl http://localhost:3000/api/health
+
+# 检查前端是否运行
+curl http://localhost:5173
+
+# 查看浏览器控制台错误
+# F12 → Console → 查看红色错误信息
+
+# 重启服务
+pkill -f "tsx watch" && pkill -f "vite"
+cd backend-node && npm run dev &
+cd frontend && npm run dev &
+```
+
+### 2. 模型不显示
+**症状**: 3D场景显示"正在加载"但模型不出现
+
+**解决方案**:
+```bash
+# 检查模型文件是否存在
+ls -lh frontend/public/models/realistic/cat/
+ls -lh frontend/public/models/realistic/dog/
+
+# 检查文件名是否正确
+# 期望: BengalCat.glb, dog.glb 或标准命名
+
+# 查看浏览器Network标签
+# F12 → Network → 搜索.glb → 查看404错误
+
+# 重命名文件（如果需要）
+cd frontend/public/models/realistic/cat
+mv YourModel.glb BengalCat.glb
+```
+
+### 3. 照片上传失败
+**症状**: 点击"上传并生成"后无响应或报错
+
+**解决方案**:
+```bash
+# 1. 检查API密钥
+cat backend-node/.env | grep MESHY_API_KEY
+
+# 2. 验证服务可用性
+curl http://localhost:3000/api/photo3d/check
+
+# 3. 检查照片格式和大小
+file your-photo.jpg  # 应显示 JPEG/PNG/WebP
+du -h your-photo.jpg  # 应 < 10MB
+
+# 4. 查看后端日志
+# 后端终端应显示上传日志和错误信息
+
+# 5. 重新配置API密钥
+echo 'MESHY_API_KEY=msy_新密钥' >> backend-node/.env
+pkill -f "tsx watch" && cd backend-node && npm run dev
+```
+
+### 4. TypeScript编译错误
+**症状**: 前端或后端报类型错误
+
+**解决方案**:
+```bash
+# 重新生成Prisma类型
+cd backend-node
+npx prisma generate
+
+# 清理并重新安装依赖
+rm -rf node_modules package-lock.json
+npm install
+
+# 重启TypeScript服务
+# VSCode: Cmd+Shift+P → "TypeScript: Restart TS Server"
+```
+
+### 5. 数据库错误
+**症状**: 创建宠物失败，提示数据库错误
+
+**解决方案**:
+```bash
+cd backend-node
+
+# 重置数据库
+rm -f dev.db
+npx prisma db push
+
+# 检查schema是否正确
+npx prisma studio  # 打开可视化界面
+```
+
+### 6. 端口占用
+**症状**: 启动时提示端口3000或5173已被占用
+
+**解决方案**:
+```bash
+# 查找占用端口的进程
+lsof -ti:3000  # 后端
+lsof -ti:5173  # 前端
+
+# 杀死进程
+kill -9 $(lsof -ti:3000)
+kill -9 $(lsof -ti:5173)
+
+# 或使用不同端口
+PORT=3001 npm run dev  # 后端
+VITE_PORT=5174 npm run dev  # 前端
+```
+
+### 7. 性能问题
+**症状**: 3D场景卡顿，帧率低
+
+**解决方案**:
+```typescript
+// 降低模型复杂度
+gltf-transform optimize input.glb output.glb --target-polycount 5000
+
+// 禁用阴影（临时）
+renderer.shadowMap.enabled = false;
+
+// 降低像素比
+renderer.setPixelRatio(1); // 替代 Math.min(window.devicePixelRatio, 2)
+```
+
+### 8. Meshy.ai积分不足
+**症状**: 上传照片后返回"Insufficient credits"
+
+**解决方案**:
+1. 访问 https://app.meshy.ai/billing
+2. 充值最低$10（1250积分）
+3. 或等待每月免费额度重置
+
+### 获取帮助
+如果以上方案都无法解决，请：
+1. 查看完整错误日志（后端+前端控制台）
+2. 到GitHub Issues提问：[提交问题](https://github.com/your-repo/issues)
+3. 附上：操作系统、Node版本、错误截图、相关日志
+
+</details>
+
+---
+
+## �📄 License
 
 MIT License - 可自由使用和修改
 

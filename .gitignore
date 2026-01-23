@@ -93,3 +93,34 @@ prisma/migrations/
 frontend/public/models/generated/*.glb
 frontend/public/models/generated/*.gltf
 !frontend/public/models/generated/README.md
+
+# Downloaded 3D models (user-specific, not in git)
+frontend/public/models/realistic/**/*.glb
+frontend/public/models/realistic/**/*.gltf
+!frontend/public/models/realistic/**/README.md
+
+# Standalone documentation (integrated into README.md)
+/MODEL_DOWNLOAD_GUIDE.md
+/PHOTO_TO_3D_GUIDE.md
+/QUICK_SETUP_PHOTO3D.md
+/TESTING_CHECKLIST.md
+/REALISTIC_3D_PLAN.md
+
+# Model thumbnails and textures
+*.jpg
+*.jpeg
+*.png
+*.webp
+!frontend/public/*.png
+!frontend/public/*.jpg
+
+# Mac specific
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Backup files
+*.bak
+*.backup
+*~
