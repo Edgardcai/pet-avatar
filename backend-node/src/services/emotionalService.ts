@@ -171,52 +171,89 @@ export class EmotionalValueSystem {
   }
 
   /**
-   * 生成情绪化行为建议（用于3D动画）
+   * 生成情绪化行为建议（用于3D动画）- 增强版
    */
-  generateBehaviorSuggestion(emotion: UserEmotion, persona: Persona): {
+  generateBehaviorSuggestion(emotion: UserEmotion, persona: Persona, species: 'cat' | 'dog'): {
     animation: string;
     facialExpression: string;
     action: string;
+    detailedAction: string; // 详细的动作描述，供前端动画系统使用
   } {
-    const behaviors = {
+    // 根据物种和性格调整行为
+    const isExtraverted = persona.extraversion > 0.6;
+    const isEmotional = persona.emotionality > 0.6;
+    const isAgreeable = persona.agreeableness > 0.6;
+
+    const behaviors: Record<string, any> = {
       sad: {
-        animation: persona.extraversion > 0.5 ? 'approach' : 'sit_close',
-        facialExpression: 'concerned',
-        action: '靠近用户，表达安慰'
+        animation: isExtraverted ? 'approach_cuddle' : 'sit_close',
+        facialExpression: 'concerned_loving',
+        action: isExtraverted ? '快步走过来用头蹭你的手' : '安静地坐在你身边',
+        detailedAction: species === 'cat'
+          ? '*耳朵轻轻向后，慢悠悠地走过来，用脸颊在你的手上蹭来蹭去，喉咙里发出温柔的呼噜声*'
+          : '*耳朵耷拉下来，眼神温柔地看着你，轻轻用鼻子碰你的手，然后把头枕在你的腿上*'
       },
       happy: {
-        animation: 'wag_tail',
-        facialExpression: 'happy',
-        action: '开心地摇尾巴'
+        animation: 'wag_tail_excited',
+        facialExpression: 'happy_bright',
+        action: '开心地摇尾巴跳跃',
+        detailedAction: species === 'cat'
+          ? '*尾巴竖得笔直，尖端微微弯曲，快步小跑过来，发出轻快的"喵~"声，然后在你脚边转圈*'
+          : '*尾巴摇得像螺旋桨，眼睛亮晶晶的，兴奋地小跳几下，发出欢快的"汪汪"声*'
       },
       excited: {
-        animation: 'jump',
-        facialExpression: 'excited',
-        action: '跳跃表达兴奋'
+        animation: isEmotional ? 'jump_spin' : 'wag_tail_fast',
+        facialExpression: 'excited_playful',
+        action: '兴奋地跳跃转圈',
+        detailedAction: species === 'cat'
+          ? '*瞳孔放大，胡须向前伸展，突然蹦起来，在空中转了个圈，落地后立刻摆出玩耍的姿势，屁股翘高前腿趴下*'
+          : '*整个身体都在摇摆，尾巴摇得飞快，跳起来用前爪搭在你身上，舌头伸出来哈气，眼睛里闪着光*'
       },
       angry: {
-        animation: 'calm_approach',
-        facialExpression: 'calm',
-        action: '安静地陪伴'
+        animation: 'calm_approach_careful',
+        facialExpression: 'calm_cautious',
+        action: isAgreeable ? '小心翼翼地靠近' : '保持距离观察',
+        detailedAction: species === 'cat'
+          ? '*胡须微微向后，身体放低，慢慢靠近，眼睛盯着你的脸看，尾巴尖轻轻摆动，试探性地伸出爪子碰碰你*'
+          : '*耳朵向后贴着，身体略微后倾，用鼻子嗅探空气，慢慢靠近但保持可以后退的姿势，发出轻微的呜呜声*'
       },
       anxious: {
-        animation: 'gentle_nudge',
-        facialExpression: 'gentle',
-        action: '温柔地蹭蹭'
+        animation: 'gentle_nudge_comfort',
+        facialExpression: 'gentle_reassuring',
+        action: '温柔地靠近安慰',
+        detailedAction: species === 'cat'
+          ? '*轻手轻脚地走过来，身体微微弓起，用头顶轻轻撞你的手，然后侧身靠在你身上，发出安抚的呼噜声*'
+          : '*压低身体慢慢靠近，用温柔的眼神看着你，轻轻舔你的手，然后把整个身体靠在你腿上，传递温暖*'
       },
       lonely: {
-        animation: 'cuddle',
-        facialExpression: 'affectionate',
-        action: '紧紧依偎'
+        animation: 'cuddle_close',
+        facialExpression: 'affectionate_warm',
+        action: '紧紧依偎',
+        detailedAction: species === 'cat'
+          ? '*用力在你腿上蹭来蹭去，然后跳上你的大腿，团成一团，把头埋在你怀里，呼噜声震动着整个身体*'
+          : '*眼神专注地看着你，慢慢爬到你身边，把整个身体靠在你身上，头枕在你腿上，发出满足的叹息声*'
       },
       neutral: {
-        animation: 'look_attentive',
-        facialExpression: 'curious',
-        action: '好奇地看着'
+        animation: 'look_attentive_curious',
+        facialExpression: 'curious_interested',
+        action: '好奇地打量',
+        detailedAction: species === 'cat'
+          ? '*歪着头看你，耳朵一前一后地转动，尾巴尖轻轻摆动，突然向前走几步，又停下来继续观察*'
+          : '*坐下来，头微微歪向一边，耳朵竖得直直的，眼睛专注地看着你，尾巴慢慢摇摆，等待你的下一步动作*'
       }
     };
 
-    return behaviors[emotion.primaryEmotion] || behaviors.neutral;
+    const behavior = behaviors[emotion.primaryEmotion] || behaviors.neutral;
+
+    // 根据需求类型微调
+    if (emotion.needsAffection && isAgreeable) {
+      behavior.detailedAction = behavior.detailedAction.replace('轻轻', '用力').replace('温柔', '热情');
+    }
+    if (emotion.needsEncouragement && isExtraverted) {
+      behavior.detailedAction = behavior.detailedAction + (species === 'cat' ? '，然后仰起头喵喵叫' : '，然后发出鼓励的短促吠叫');
+    }
+
+    return behavior;
   }
 
   /**

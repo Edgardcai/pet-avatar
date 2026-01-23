@@ -84,9 +84,25 @@ router.post('/', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
-    await prisma.pet.delete({
-      where: { id: parseInt(req.params.id) }
+    const petId = parseInt(req.params.id);
+
+    // 先删除关联的记忆
+    await prisma.memory.deleteMany({
+      where: { petId }
     });
+
+    // 再删除关联的性格
+    await prisma.persona.delete({
+      where: { petId }
+    }).catch(() => {
+      // 如果没有persona数据，忽略错误
+    });
+
+    // 最后删除宠物
+    await prisma.pet.delete({
+      where: { id: petId }
+    });
+
     res.status(204).send();
   } catch (error) {
     console.error('删除宠物失败:', error);
