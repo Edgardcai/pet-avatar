@@ -88,3 +88,8 @@ prisma/migrations/
 # AI API Keys (safety)
 **/config/keys.ts
 **/config/secrets.ts
+
+# Generated 3D models from photo-to-3D feature
+frontend/public/models/generated/*.glb
+frontend/public/models/generated/*.gltf
+!frontend/public/models/generated/README.md

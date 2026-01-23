@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import PhotoUploadModal from './PhotoUploadModal';
+import TaskProgressModal from './TaskProgressModal';
 
 interface Pet {
   id: number;
@@ -25,6 +27,9 @@ export default function PetList({ onSelectPet, selectedPetId }: PetListProps) {
   const [pets, setPets] = useState<Pet[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showPhotoUploadModal, setShowPhotoUploadModal] = useState(false);
+  const [currentTaskId, setCurrentTaskId] = useState<string | null>(null);
+  const [taskPetInfo, setTaskPetInfo] = useState<{ name: string; species: 'cat' | 'dog' } | null>(null);
 
   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -79,6 +84,31 @@ export default function PetList({ onSelectPet, selectedPetId }: PetListProps) {
     } catch (error) {
       console.error('删除宠物失败:', error);
     }
+  };
+
+  const handlePhotoUploadSuccess = (taskId: string, petName: string, species: 'cat' | 'dog') => {
+    setShowPhotoUploadModal(false);
+    setCurrentTaskId(taskId);
+    setTaskPetInfo({ name: petName, species });
+  };
+
+  const handleTaskComplete = async (modelPath: string) => {
+    // 重新加载宠物列表
+    await loadPets();
+
+    // 如果有新创建的宠物，自动选中它
+    const newPet = pets.find(p => p.name === taskPetInfo?.name);
+    if (newPet) {
+      onSelectPet(newPet);
+    }
+
+    setCurrentTaskId(null);
+    setTaskPetInfo(null);
+  };
+
+  const handleTaskClose = () => {
+    setCurrentTaskId(null);
+    setTaskPetInfo(null);
   };
 
   if (isLoading) {
@@ -232,10 +262,28 @@ export default function PetList({ onSelectPet, selectedPetId }: PetListProps) {
             borderRadius: 8,
             fontSize: 14,
             fontWeight: 600,
-            cursor: 'pointer'
+            cursor: 'pointer',
+            marginBottom: 8
           }}
         >
           + 创建新宠物
+        </button>
+
+        <button
+          onClick={() => setShowPhotoUploadModal(true)}
+          style={{
+            width: '100%',
+            padding: 12,
+            backgroundColor: '#10b981',
+            color: 'white',
+            border: 'none',
+            borderRadius: 8,
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer'
+          }}
+        >
+          📸 从照片生成3D模型
         </button>
       </div>
 
@@ -244,6 +292,27 @@ export default function PetList({ onSelectPet, selectedPetId }: PetListProps) {
         <CreatePetModal
           onClose={() => setShowCreateModal(false)}
           onCreate={createPet}
+        />
+      )}
+
+      {/* 照片上传模态框 */}
+      {showPhotoUploadModal && (
+        <PhotoUploadModal
+          isOpen={showPhotoUploadModal}
+          onClose={() => setShowPhotoUploadModal(false)}
+          onSuccess={handlePhotoUploadSuccess}
+        />
+      )}
+
+      {/* 任务进度模态框 */}
+      {currentTaskId && taskPetInfo && (
+        <TaskProgressModal
+          isOpen={!!currentTaskId}
+          taskId={currentTaskId}
+          petName={taskPetInfo.name}
+          species={taskPetInfo.species}
+          onComplete={handleTaskComplete}
+          onClose={handleTaskClose}
         />
       )}
     </div>

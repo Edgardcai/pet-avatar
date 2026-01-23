@@ -140,7 +140,7 @@ export const REALISTIC_PET_MODELS: PetModel[] = [
 ];
 
 // 根据品种获取模型
-export function getModelByBreed(species: 'cat' | 'dog', breed?: string): PetModel {
+export function getModelByBreed(species: 'cat' | 'dog', breed?: string): PetModel | null {
     if (breed) {
         const model = REALISTIC_PET_MODELS.find(
             m => m.species === species && m.breed === breed
@@ -148,8 +148,21 @@ export function getModelByBreed(species: 'cat' | 'dog', breed?: string): PetMode
         if (model) return model;
     }
 
-    // 默认返回第一个匹配物种的模型
-    return REALISTIC_PET_MODELS.find(m => m.species === species)!;
+    // 如果没有找到具体品种，尝试使用realistic目录中的通用模型
+    // 这会尝试加载任何名为 <species>*.glb 的文件
+    const genericModel: PetModel = {
+        id: `${species}_generic`,
+        name: species === 'cat' ? '通用猫咪模型' : '通用狗狗模型',
+        species: species,
+        breed: 'Generic',
+        path: `/models/realistic/${species}/${species === 'cat' ? 'BengalCat' : 'dog'}.glb`,
+        thumbnail: '',
+        animations: ['idle', 'walk', 'sit'],
+        tags: ['generic'],
+        size: 'medium'
+    };
+
+    return genericModel;
 }
 
 // 根据ID获取模型

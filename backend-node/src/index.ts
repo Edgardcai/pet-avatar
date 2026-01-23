@@ -3,12 +3,14 @@ import cors from 'cors'
 import { WebSocketServer } from 'ws'
 import { prisma } from './prisma'
 import petsRouter from './routes/pets'
+import photo3dRouter from './routes/photo3d'
 
 const app = express()
 app.use(cors())
 app.use(express.json({ limit: '10mb' })) // 增加限制以支持图片上传
 
 app.use('/api/pets', petsRouter)
+app.use('/api/photo3d', photo3dRouter)
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', message: 'Pet Avatar Node backend running' })
